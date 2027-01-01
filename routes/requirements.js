@@ -703,6 +703,44 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+// ======================== TOGGLE URGENT ========================
+router.post('/:id/toggle-urgent', async (req, res) => {
+  const reqId = req.params.id;
+  const { is_urgent } = req.body;
+
+  try {
+    const user = req.session.user;
+    const [rows] = await pool.query('SELECT id, created_by FROM crm_requirements WHERE id = ?', [reqId]);
+    if (!rows.length) {
+      return res.status(404).json({ error: 'Requirement not found.' });
+    }
+    if (user && user.role === 'emp' && rows[0].created_by !== user.id) {
+      return res.status(403).json({ error: 'Permission denied.' });
+    }
+
+    const urgentVal = (is_urgent === '1' || is_urgent === 1 || is_urgent === true) ? 1 : 0;
+    await pool.query('UPDATE crm_requirements SET is_urgent = ? WHERE id = ?', [urgentVal, reqId]);
+
+    const message = urgentVal
+      ? '⚡ Requirement marked as Urgent (Pinned)'
+      : 'Urgent pin removed from requirement';
+    await pool.query(
+      `INSERT INTO crm_activity_logs (entity_type, entity_id, note, created_by)
+       VALUES ('requirement', ?, ?, ?)`,
+      [reqId, message, user ? user.id : null]
+    );
+
+    res.json({
+      ok: true,
+      is_urgent: urgentVal,
+      message
+    });
+  } catch (err) {
+    console.error('Toggle urgent error:', err);
+    res.status(500).json({ error: 'Failed to update urgent status.' });
+  }
+});
+
 // ======================== DELETE REQUIREMENT ========================
 router.delete('/:id', async (req, res) => {
   const reqId = req.params.id;

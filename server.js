@@ -11,8 +11,26 @@ const MySQLStore = require('express-mysql-session')(session);
 const pool      = require('./db');
 const { initRememberTable, autoLoginMiddleware } = require('./services/authService');
 
-// Ensure remember-tokens table is ready
+// Ensure remember-tokens table and urgent-requirement column are ready
 initRememberTable();
+
+async function ensureUrgentColumn() {
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'crm_requirements' AND COLUMN_NAME = 'is_urgent'`
+    );
+    if (!cols.length) {
+      await pool.query(
+        'ALTER TABLE crm_requirements ADD COLUMN is_urgent TINYINT(1) NOT NULL DEFAULT 0 AFTER is_shared'
+      );
+      console.log('✅  Added is_urgent column to crm_requirements');
+    }
+  } catch (err) {
+    console.error('Failed to ensure crm_requirements.is_urgent column:', err.message);
+  }
+}
+ensureUrgentColumn();
 
 const { requireLogin } = require('./middleware/auth');
 const checkLicense     = require('./middleware/license');
@@ -66,6 +84,9 @@ app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 100 }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Trust first reverse proxy (Nginx/CloudPanel) so secure cookies work over HTTPS
+app.set('trust proxy', 1);
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
 const sessionStore = new MySQLStore({
@@ -129,6 +150,16 @@ app.use('/', teamPage);          // GET /team + POST /api/team/*
 app.use('/', tasksPage);
 app.use('/super-admin', superAdminRoutes);
 
+// ── Health check (public, before auth gate) ──────────────────────────────────
+app.get('/api/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok', db: 'connected', ts: new Date().toISOString() });
+  } catch {
+    res.status(503).json({ status: 'error', db: 'disconnected' });
+  }
+});
+
 // ── API routes (all need login) ───────────────────────────────────────────────
 app.use('/api', requireLogin);
 app.use('/api/users',        usersApi);
@@ -149,16 +180,6 @@ app.use('/api/dashboard/stats', statsApi);
 app.use('/api/search',       searchApi);   // GET /api/search?q=
 app.use('/api/tasks',        tasksApi);
 app.use('/api/ai',           aiApi);
-
-// ── Health check ──────────────────────────────────────────────────────────────
-app.get('/api/health', async (req, res) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ status: 'ok', db: 'connected', ts: new Date().toISOString() });
-  } catch {
-    res.status(503).json({ status: 'error', db: 'disconnected' });
-  }
-});
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

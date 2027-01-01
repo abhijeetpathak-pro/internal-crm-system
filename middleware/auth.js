@@ -5,6 +5,10 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+function isApiRequest(req) {
+  return (req.originalUrl || req.path || '').startsWith('/api/');
+}
+
 /**
  * ─── requireLogin ─────────────────────────────────────────────────────────────
  * Description: Ensures user is logged in before accessing any route
@@ -15,7 +19,7 @@ function requireLogin(req, res, next) {
   if (!req.session.user) {
     // If API request, return 401 JSON error
     // If HTML request, redirect to login page
-    return req.path.startsWith('/api/')
+    return isApiRequest(req)
       ? res.status(401).json({ error: 'Please log in.' })
       : res.redirect('/login');
   }
@@ -34,14 +38,14 @@ function requireRole(...roles) {
   return (req, res, next) => {
     // Check if user is logged in
     if (!req.session.user) {
-      return req.path.startsWith('/api/')
+      return isApiRequest(req)
         ? res.status(401).json({ error: 'Please log in.' })
         : res.redirect('/login');
     }
     
     // Check if user's role is in allowed roles list
     if (!roles.includes(req.session.user.role)) {
-      return req.path.startsWith('/api/')
+      return isApiRequest(req)
         ? res.status(403).json({ error: 'Permission denied.' })
         : res.status(403).render('error', { 
             message: 'You do not have permission to view this page.', 
@@ -62,7 +66,7 @@ function requireRole(...roles) {
 function requireEmployeeAccess(req, res, next) {
   // Check if user is logged in
   if (!req.session.user) {
-    return req.path.startsWith('/api/')
+    return isApiRequest(req)
       ? res.status(401).json({ error: 'Please log in.' })
       : res.redirect('/login');
   }
@@ -81,7 +85,7 @@ function requireEmployeeAccess(req, res, next) {
 function requireGlobalAccess(req, res, next) {
   // Check if user is logged in
   if (!req.session.user) {
-    return req.path.startsWith('/api/')
+    return isApiRequest(req)
       ? res.status(401).json({ error: 'Please log in.' })
       : res.redirect('/login');
   }
@@ -89,10 +93,12 @@ function requireGlobalAccess(req, res, next) {
   // ✅ Explicitly allow: Employee, Admin, Superadmin
   const allowedRoles = ['emp', 'admin', 'super_admin'];
   if (!allowedRoles.includes(req.session.user.role)) {
-    return res.status(403).render('error', {
-      message: 'You do not have permission to view this page.',
-      user: req.session.user
-    });
+    return isApiRequest(req)
+      ? res.status(403).json({ error: 'Permission denied.' })
+      : res.status(403).render('error', {
+          message: 'You do not have permission to view this page.',
+          user: req.session.user
+        });
   }
   
   next();
@@ -106,7 +112,7 @@ function requireGlobalAccess(req, res, next) {
 function requireLeadsAccess(req, res, next) {
   // Check if user is logged in
   if (!req.session.user) {
-    return req.path.startsWith('/api/')
+    return isApiRequest(req)
       ? res.status(401).json({ error: 'Please log in.' })
       : res.redirect('/login');
   }
@@ -114,10 +120,12 @@ function requireLeadsAccess(req, res, next) {
   // ✅ Admin, Superadmin, Employee sabko leads access
   const allowedRoles = ['admin', 'super_admin', 'emp'];
   if (!allowedRoles.includes(req.session.user.role)) {
-    return res.status(403).render('error', {
-      message: 'You do not have permission to view this page.',
-      user: req.session.user
-    });
+    return isApiRequest(req)
+      ? res.status(403).json({ error: 'Permission denied.' })
+      : res.status(403).render('error', {
+          message: 'You do not have permission to view this page.',
+          user: req.session.user
+        });
   }
   
   next();
@@ -132,7 +140,7 @@ function requireLeadsAccess(req, res, next) {
 function requireRequirementsAccess(req, res, next) {
   // Check if user is logged in
   if (!req.session.user) {
-    return req.path.startsWith('/api/')
+    return isApiRequest(req)
       ? res.status(401).json({ error: 'Please log in.' })
       : res.redirect('/login');
   }
@@ -142,10 +150,12 @@ function requireRequirementsAccess(req, res, next) {
   // Admin/Superadmin → saare requirements
   const allowedRoles = ['admin', 'super_admin', 'emp'];
   if (!allowedRoles.includes(req.session.user.role)) {
-    return res.status(403).render('error', {
-      message: 'You do not have permission to view this page.',
-      user: req.session.user
-    });
+    return isApiRequest(req)
+      ? res.status(403).json({ error: 'Permission denied.' })
+      : res.status(403).render('error', {
+          message: 'You do not have permission to view this page.',
+          user: req.session.user
+        });
   }
   
   next();

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <%- include('../partials/head', { title: 'Urgent Requirements — CWA CRM' }) %>
+  <style>
+    .urgent-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      background: #fff;
+    }
+
+    .urgent-table th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #6b7280;
+      background-color: #f9fafb;
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid #e5e7eb;
+      white-space: nowrap;
+    }
+
+    .urgent-table td {
+      padding: 0.85rem 1rem;
+      vertical-align: middle;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 0.875rem;
+    }
+
+    .urgent-table tbody tr:hover {
+      background-color: #fbfcfd;
+    }
+
+    .src-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      white-space: nowrap;
+    }
+
+    .src-both {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+
+    .src-manual {
+      background: #fffbeb;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+    }
+
+    .src-auto {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    .tab-btn {
+      border: 1px solid #e5e7eb;
+      background: #fff;
+      color: #374151;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.35rem 0.8rem;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: #f9fafb;
+    }
+
+    .tab-btn.active {
+      background: #C0392B;
+      border-color: #C0392B;
+      color: #fff;
+    }
+
+    .stat-strip-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #fff;
+      padding: 0.9rem 1.1rem;
+    }
+
+    .stat-strip-card .label {
+      font-size: 0.75rem;
+      color: #6b7280;
+      font-weight: 500;
+    }
+
+    .stat-strip-card .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-top: 0.15rem;
+    }
+  </style>
+</head>
+
+<body>
+  <%- include('../partials/sidebar', { user, active }) %>
+  <div class="main-content">
+    <%- include('../partials/topbar', { user }) %>
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+      <div>
+        <h4 class="fw-semibold mb-1">
+          <i class="fa-solid fa-bolt me-2 text-danger"></i>Urgent Requirements
+        </h4>
+        <div class="small text-secondary">
+          Open &amp; unshared requirements (auto) plus manually pinned urgent items.
+        </div>
+      </div>
+      <a href="/requirements" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-list me-1"></i>All Requirements
+      </a>
+    </div>
+
+    <!-- Summary Strip -->
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="stat-strip-card">
+          <div class="label">Total Urgent</div>
+          <div class="value text-dark"><%= counts.total %></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-strip-card">
+          <div class="label">Auto (Open &amp; Not Shared)</div>
+          <div class="value text-primary"><%= counts.auto %></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-strip-card">
+          <div class="label">Manually Pinned</div>
+          <div class="value text-danger"><%= counts.manual %></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-strip-card">
+          <div class="label">Shared but Pinned</div>
+          <div class="value text-warning"><%= counts.sharedPinned %></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toolbar: Tabs & Filters -->
+    <div class="urgent-card p-3 mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-2" id="urgentTabs">
+          <button type="button" class="tab-btn active" data-tab="all">All (<%= counts.total %>)</button>
+          <button type="button" class="tab-btn" data-tab="auto">Auto (<%= counts.auto %>)</button>
+          <button type="button" class="tab-btn" data-tab="manual">Manual (<%= counts.manual %>)</button>
+          <button type="button" class="tab-btn" data-tab="shared_pinned">Shared Pinned (<%= counts.sharedPinned %>)</button>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <input type="text" id="urgentSearch" class="form-control form-control-sm" style="min-width:210px"
+            placeholder="Search title, client, #ID...">
+          <select id="urgentStatusFilter" class="form-select form-select-sm" style="width:130px">
+            <option value="all">All Status</option>
+            <option value="Open">Open</option>
+            <option value="Hold">Hold</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="urgent-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="table urgent-table mb-0">
+          <thead>
+            <tr>
+              <th>Requirement</th>
+              <th>Source</th>
+              <th>Share State</th>
+              <th>Profiles</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="urgentTableBody">
+            <% if (!items.length) { %>
+              <tr id="emptyUrgentRow">
+                <td colspan="6" class="text-center py-5 text-secondary">
+                  <i class="fa-solid fa-circle-check text-success fs-3 d-block mb-2"></i>
+                  No urgent requirements right now. Everything open is already shared and unpinned!
+                </td>
+              </tr>
+            <% } else { %>
+              <% items.forEach(function(item) {
+                const hay = [item.id, item.title, item.company_name, item.location, item.submitted_by_name].filter(Boolean).join(' ').toLowerCase();
+              %>
+                <tr class="urgent-row"
+                  data-id="<%= item.id %>"
+                  data-auto="<%= item.isAutoEligible ? '1' : '0' %>"
+                  data-manual="<%= item.isManualUrgent ? '1' : '0' %>"
+                  data-followup="<%= item.needsFollowUp ? '1' : '0' %>"
+                  data-status="<%= item.status %>"
+                  data-search="<%= hay %>">
+                  <td>
+                    <a href="/requirements/<%= item.id %>" class="fw-semibold text-decoration-none text-dark">
+                      <span class="text-danger me-1">#<%= item.id %></span><%= item.title %>
+                    </a>
+                    <div class="small text-secondary mt-1">
+                      <span><i class="fa-solid fa-building me-1"></i><%= item.company_name || '—' %></span>
+                      <% if (item.location) { %>
+                        <span class="ms-2"><i class="fa-solid fa-location-dot me-1"></i><%= item.location %></span>
+                      <% } %>
+                      <% if (item.budget) { %>
+                        <span class="ms-2"><i class="fa-solid fa-indian-rupee-sign me-1"></i><%= item.budget %></span>
+                      <% } %>
+                    </div>
+                  </td>
+                  <td>
+                    <% if (item.urgencySource === 'both') { %>
+                      <span class="src-badge src-both"><i class="fa-solid fa-fire"></i>Auto + Manual</span>
+                    <% } else if (item.urgencySource === 'manual') { %>
+                      <span class="src-badge src-manual"><i class="fa-solid fa-thumbtack"></i>Manual</span>
+                    <% } else { %>
+                      <span class="src-badge src-auto"><i class="fa-solid fa-clock"></i>Auto (Not Shared)</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (item.isShared) { %>
+                      <span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #86efac">
+                        <i class="fa-solid fa-check me-1"></i>Shared
+                      </span>
+                    <% } else { %>
+                      <span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5">
+                        <i class="fa-solid fa-ban me-1"></i>Not Shared
+                      </span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <span class="badge bg-light text-dark border"><%= item.mapped_profile_count || 0 %></span>
+                  </td>
+                  <td>
+                    <select class="form-select form-select-sm status-select" data-id="<%= item.id %>" style="width:105px">
+                      <option value="Open" <%= item.status === 'Open' ? 'selected' : '' %>>Open</option>
+                      <option value="Hold" <%= item.status === 'Hold' ? 'selected' : '' %>>Hold</option>
+                    </select>
+                  </td>
+                  <td class="text-end text-nowrap">
+                    <% if (!item.isShared) { %>
+                      <button type="button" class="btn btn-sm btn-success mark-shared-btn me-1" data-id="<%= item.id %>">
+                        <i class="fa-solid fa-share-nodes me-1"></i>Mark Shared
+                      </button>
+                    <% } %>
+                    <% if (item.isManualUrgent) { %>
+                      <button type="button" class="btn btn-sm btn-outline-danger unpin-urgent-btn" data-id="<%= item.id %>">
+                        <i class="fa-solid fa-thumbtack-slash me-1"></i>Unpin
+                      </button>
+                    <% } else { %>
+                      <button type="button" class="btn btn-sm btn-outline-warning pin-urgent-btn" data-id="<%= item.id %>">
+                        <i class="fa-solid fa-bolt me-1"></i>Pin
+                      </button>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+              <tr id="noFilterMatchRow" class="d-none">
+                <td colspan="6" class="text-center py-4 text-secondary">
+                  No urgent requirements match the current filter.
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (function () {
+      let activeTab = 'all';
+
+      function applyFilters() {
+        const q = (document.getElementById('urgentSearch').value || '').trim().toLowerCase();
+        const st = document.getElementById('urgentStatusFilter').value;
+        const rows = document.querySelectorAll('.urgent-row');
+        let visible = 0;
+
+        rows.forEach(row => {
+          const isAuto = row.dataset.auto === '1';
+          const isManual = row.dataset.manual === '1';
+          const isFollowUp = row.dataset.followup === '1';
+          const rowStatus = row.dataset.status;
+          const hay = row.dataset.search || '';
+
+          let show = true;
+          if (activeTab === 'auto' && !isAuto) show = false;
+          if (activeTab === 'manual' && !isManual) show = false;
+          if (activeTab === 'shared_pinned' && !isFollowUp) show = false;
+          if (st !== 'all' && rowStatus !== st) show = false;
+          if (q && !hay.includes(q)) show = false;
+
+          row.style.display = show ? '' : 'none';
+          if (show) visible++;
+        });
+
+        const noMatch = document.getElementById('noFilterMatchRow');
+        if (noMatch) {
+          noMatch.classList.toggle('d-none', visible > 0 || rows.length === 0);
+        }
+      }
+
+      document.querySelectorAll('#urgentTabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#urgentTabs .tab-btn').forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+          activeTab = this.dataset.tab;
+          applyFilters();
+        });
+      });
+
+      document.getElementById('urgentSearch').addEventListener('input', applyFilters);
+      document.getElementById('urgentStatusFilter').addEventListener('change', applyFilters);
+
+      async function postAction(url, body, btn) {
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            location.reload();
+          } else {
+            alert(data.error || 'Action failed.');
+            if (btn) btn.disabled = false;
+          }
+        } catch (err) {
+          alert('Network error. Please try again.');
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      document.querySelectorAll('.mark-shared-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          postAction('/api/requirements/' + this.dataset.id + '/toggle-share', { is_shared: 1 }, this);
+        });
+      });
+
+      document.querySelectorAll('.pin-urgent-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          postAction('/api/requirements/' + this.dataset.id + '/toggle-urgent', { is_urgent: 1 }, this);
+        });
+      });
+
+      document.querySelectorAll('.unpin-urgent-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          postAction('/api/requirements/' + this.dataset.id + '/toggle-urgent', { is_urgent: 0 }, this);
+        });
+      });
+
+      document.querySelectorAll('.status-select').forEach(sel => {
+        const previousValue = sel.value;
+        sel.addEventListener('change', async function () {
+          const nextValue = this.value;
+          this.disabled = true;
+          try {
+            const res = await fetch('/api/requirements/' + this.dataset.id + '/status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: nextValue })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              location.reload();
+            } else {
+              alert(data.error || 'Failed to update status.');
+              this.value = previousValue;
+              this.disabled = false;
+            }
+          } catch (err) {
+            alert('Network error. Please try again.');
+            this.value = previousValue;
+            this.disabled = false;
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+
+</html>

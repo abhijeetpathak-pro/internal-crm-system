@@ -150,6 +150,96 @@ router.get(['/results', '/requirements/results', '/view-result', '/view-results'
 });
 
 /**
+ * ─── 1c. GET /requirements/urgent & /requirements/urgent-requirements ────────
+ * View: Urgent Requirements Dashboard
+ * Logic:
+ *   - Auto Urgent: status = 'Open' AND is_shared = 0
+ *   - Manual Urgent: is_urgent = 1 (pinned from requirement detail page)
+ *   - Both: Open & Not Shared AND manually pinned
+ *   - Shared Pinned: is_shared = 1 AND is_urgent = 1 (needs follow-up)
+ */
+router.get(['/requirements/urgent-requirements', '/requirements/urgent'], async (req, res) => {
+  try {
+    const user = req.session.user;
+
+    let sql = `SELECT r.id, r.title, r.status, r.budget, r.location, r.created_at,
+                      r.is_shared, COALESCE(r.is_urgent, 0) AS is_urgent,
+                      c.company_name, u.name AS submitted_by_name,
+                      (
+                        SELECT COUNT(*) FROM crm_requirement_resources rr
+                        WHERE rr.requirement_id = r.id AND rr.stage != 'Reject'
+                      ) AS mapped_profile_count
+               FROM crm_requirements r
+               LEFT JOIN crm_clients c ON c.id = r.client_id
+               LEFT JOIN crm_users u ON u.id = r.created_by
+               WHERE (
+                 (r.status = 'Open' AND (r.is_shared = 0 OR r.is_shared IS NULL))
+                 OR r.is_urgent = 1
+               )`;
+
+    const params = [];
+    if (user.role === 'emp') {
+      sql += ' AND r.created_by = ?';
+      params.push(user.id);
+    }
+
+    sql += ' ORDER BY r.created_at DESC';
+
+    const [rows] = await pool.query(sql, params);
+
+    const priorityScore = (item) => {
+      if (item.urgencySource === 'both') return 1;
+      if (item.urgencySource === 'manual' && item.status === 'Open') return 2;
+      if (item.urgencySource === 'auto') return 3;
+      return 4;
+    };
+
+    const items = rows.map((r) => {
+      const isShared = Number(r.is_shared) === 1;
+      const isManualUrgent = Number(r.is_urgent) === 1;
+      const isAutoEligible = r.status === 'Open' && !isShared;
+
+      let urgencySource = 'auto';
+      if (isAutoEligible && isManualUrgent) urgencySource = 'both';
+      else if (isManualUrgent) urgencySource = 'manual';
+
+      return {
+        ...r,
+        isShared,
+        isManualUrgent,
+        isAutoEligible,
+        urgencySource,
+        needsFollowUp: isManualUrgent && isShared
+      };
+    }).sort((a, b) => {
+      const diff = priorityScore(a) - priorityScore(b);
+      if (diff !== 0) return diff;
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+
+    const counts = {
+      total: items.length,
+      auto: items.filter((i) => i.isAutoEligible).length,
+      manual: items.filter((i) => i.isManualUrgent).length,
+      sharedPinned: items.filter((i) => i.needsFollowUp).length
+    };
+
+    res.render('requirements/urgent', {
+      user,
+      active: 'urgent-requirements',
+      items,
+      counts
+    });
+  } catch (err) {
+    console.error('Fetch urgent requirements error:', err);
+    res.status(500).render('error', {
+      message: 'Unable to load urgent requirements right now.',
+      user: req.session.user
+    });
+  }
+});
+
+/**
  * ─── 2. GET /requirements/add ────────────────────────────────────────────────
  * View: Add New Requirement Page
  */

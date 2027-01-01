@@ -212,6 +212,16 @@
               data-jd="<%= encodeURIComponent(requirement.jd || '') %>" title="Share on WhatsApp">
               <i class="fa-brands fa-whatsapp fs-6"></i>
             </button>
+            
+            <!-- Manual Urgent Pin Button -->
+            <button type="button"
+                class="btn btn-sm <%= requirement.is_urgent == 1 ? 'btn-danger' : 'btn-outline-danger' %>"
+                id="urgentBtn"
+                data-urgent="<%= requirement.is_urgent == 1 ? 1 : 0 %>"
+                onclick="toggleUrgent(event, <%= requirement.is_urgent == 1 ? 0 : 1 %>)"
+                style="font-size:0.75rem; min-width:120px;">
+                <i class="fa-solid <%= requirement.is_urgent == 1 ? 'fa-thumbtack-slash' : 'fa-bolt' %> me-1"></i><%= requirement.is_urgent == 1 ? 'Urgent (Pinned)' : 'Mark Urgent' %>
+              </button>
 
             <!-- Share Toggle -->
             <div class="btn-group btn-group-sm" id="shareToggleBtn" role="group">
@@ -258,17 +268,33 @@
           </div>
 
           <div class="row g-2 small mt-2">
-            <div class="col-md-12">
-              <span class="text-secondary">Share Status:</span>
-              <% if(requirement.is_shared==1) { %>
-                <span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #86efac">
-                  <i class="fa-solid fa-circle-check me-1"></i>Shared
-                </span>
+            <div class="col-md-12 d-flex flex-wrap align-items-center gap-3">
+              <div>
+                <span class="text-secondary">Share Status:</span>
+                <% if(requirement.is_shared==1) { %>
+                  <span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #86efac">
+                    <i class="fa-solid fa-circle-check me-1"></i>Shared
+                  </span>
                 <% } else { %>
                   <span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5">
                     <i class="fa-regular fa-circle me-1"></i>Not Shared
                   </span>
-                  <% } %>
+                <% } %>
+              </div>
+              <div>
+                <span class="text-secondary">Priority:</span>
+                <% if(requirement.is_urgent==1) { %>
+                  <span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5">
+                    <i class="fa-solid fa-bolt me-1"></i>Urgent (Manual Pin)
+                  </span>
+                <% } else if(requirement.status==='Open' && requirement.is_shared!=1) { %>
+                  <span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">
+                    <i class="fa-solid fa-clock me-1"></i>Auto Urgent (Not Shared)
+                  </span>
+                <% } else { %>
+                  <span class="badge bg-light text-secondary border">Normal</span>
+                <% } %>
+              </div>
             </div>
           </div>
 
@@ -569,6 +595,36 @@
         } else {
           container.classList.add('expanded');
           btn.innerHTML = '<i class="fa-solid fa-chevron-up me-1"></i>See Less';
+        }
+      }
+
+      async function toggleUrgent(event, urgentValue) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const urgentBtn = document.getElementById('urgentBtn');
+        const origHtml = urgentBtn.innerHTML;
+        urgentBtn.disabled = true;
+        urgentBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Saving...';
+
+        try {
+          const response = await fetch('/api/requirements/' + REQ_ID + '/toggle-urgent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_urgent: urgentValue })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok) {
+            location.reload();
+          } else {
+            alert(data.error || 'Failed to update urgent status.');
+            urgentBtn.disabled = false;
+            urgentBtn.innerHTML = origHtml;
+          }
+        } catch (error) {
+          alert('Network error. Please try again.');
+          urgentBtn.disabled = false;
+          urgentBtn.innerHTML = origHtml;
         }
       }
 

@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS crm_requirements (
   budget      VARCHAR(100) NULL,
   location    VARCHAR(255) NULL,
   is_shared   TINYINT(1) NOT NULL DEFAULT 0,
+  is_urgent   TINYINT(1) NOT NULL DEFAULT 0,
   created_by  INT NULL,
   created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_req_client   FOREIGN KEY (client_id)   REFERENCES crm_clients(id)   ON DELETE CASCADE,

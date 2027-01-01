@@ -32,8 +32,8 @@ async function checkLicense(req, res, next) {
 
     if (!isValid) {
       return req.path.startsWith('/api/')
-        ? res.status(402).json({ error: 'License missing or expired. Contact Super Admin.' })
-        : res.status(402).render('license-expired', { user: req.session.user || null });
+        ? res.status(503).json({ error: 'Service temporarily unavailable due to a technical issue. Please try again later.' })
+        : res.status(503).render('license-expired', { user: req.session.user || null });
     }
 
     // License active hai -> Allow access
